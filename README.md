@@ -1,13 +1,13 @@
 # Xteink X4 ↔ Anki offline sync
 
-**Offline Anki reviews on the [Xteink X4](https://xteink.com) e-ink reader**, with scheduling and AnkiWeb sync still handled by Anki Desktop on your computer.
+**Offline Anki reviews on the [Xteink X4](https://xteink.com) and X4 Classic e-ink readers**, with scheduling and AnkiWeb sync still handled by Anki Desktop on your computer.
 
 | Piece | Role |
 | --- | --- |
 | **Anki add-on** (`xteink_sync`) | Local LAN server: due cards out, reviews in, then normal AnkiWeb sync |
-| **X4 firmware** (CrossPoint 1.4.1 patch) | Offline study UI: multi-deck, grades; DE/Greek UI font or reader/SD fonts |
+| **X4 / X4 Classic firmware** (CrossPoint 2.1.0 patch) | Offline study UI: multi-deck, grades; DE/Greek UI font or reader/SD fonts |
 
-> Community project — not an official Xteink or Anki product. Firmware is a **patch** on [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) 1.4.1, not a full fork.
+> Community project — not an official Xteink or Anki product. Firmware is a **patch** on [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) 2.1.0, not a full fork.
 
 ## Status (v2.4.0)
 
@@ -36,10 +36,16 @@ Known limits of the offline model: learning steps after Again/Hard are re-queued
 
 Optional config: **Tools → Add-ons → Xteink X4 E-Ink Offline Sync → Config** (`max_cards`, port, …).
 
-### 2. Xteink X4
+### 2. Xteink X4 / X4 Classic
 
-1. Download `crosspoint-1.4.1-xteink-anki.bin` from the same Release (check `SHA256SUMS`).
-2. Flash **only** on an X4 with CrossPoint **1.4.1** layout (CrossPoint web flasher “Custom .bin”, or **Settings → Firmware from SD**).
+1. Download the binary for your device from the same Release (check `SHA256SUMS`). They are **not** interchangeable:
+
+   | Device | File |
+   | --- | --- |
+   | Xteink X4 (ESP32-C3) | `crosspoint-2.1.0-xteink-anki-x4.bin` |
+   | Xteink X4 Classic (ESP32-S3) | `crosspoint-2.1.0-xteink-anki-x4c.bin` |
+
+2. Flash it with the CrossPoint web flasher (“Custom .bin”) or **Settings → Firmware from SD**. **USB-locked devices** (some third-party sellers): upstream supports only official CrossPoint/CrossInk with its unlocker and warns that other firmware can permanently brick the device. Read the [CrossPoint warning](https://github.com/crosspoint-reader/crosspoint-reader#usb-locked-devices-xteink-unlocker) first.
 3. On the device: **Data transfer → Join network**.
 4. In a browser: `http://crosspoint.local/settings` → **Anki Offline Sync**
    - Mac server URL, e.g. `http://192.168.1.23:5050` — **or** on device:
@@ -275,7 +281,7 @@ Ease values: `1=Again`, `2=Hard`, `3=Good`, `4=Easy`. Details and examples: see 
 
 ```text
 xteink_sync/     Anki add-on source (pull/push; textutil = XFD converter)
-firmware/        Patch + build scripts against CrossPoint 1.4.1
+firmware/        Patches + build scripts against CrossPoint 2.1.0 (and 1.4.1)
 dist/            Prebuilt .ankiaddon + .bin + SHA256SUMS
 tests/           Protocol / textutil (XFD) unit tests
 scripts/         Layout helpers
@@ -296,7 +302,8 @@ rm -f dist/xteink_sync.ankiaddon
     protocol.py textutil.py user_files )
 
 # Rebuild firmware (needs PlatformIO / pioarduino)
-./firmware/build.sh
+./firmware/build.sh        # X4 and X4 Classic
+./firmware/build.sh x4c    # X4 Classic only
 ```
 
 ## Sharing with Anki & Xteink communities
@@ -324,9 +331,9 @@ LAN-only, token-protected. See [`SECURITY.md`](SECURITY.md).
 2. Anki neu starten → **Werkzeuge → Xteink Status** → LAN-Adresse und API-Token notieren.
 3. Optional unter **Werkzeuge → Erweiterungen → Config**: `max_cards`, `max_total_cards`, Port, …
 
-### Xteink X4
+### Xteink X4 / X4 Classic
 
-1. Firmware-Bin flashen (nur X4 / CrossPoint **1.4.1**).
+1. Passende Firmware-Bin flashen (CrossPoint **2.1.0**): `…-x4.bin` für den X4, `…-x4c.bin` für den X4 Classic. Die Dateien sind **nicht** austauschbar.
 2. **Datentransfer → Netzwerk beitreten** → im Browser `http://crosspoint.local/settings`.
 3. Unter **Anki Offline Sync**:
    - Mac-Server-URL und API-Token

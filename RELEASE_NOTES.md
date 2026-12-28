@@ -1,3 +1,25 @@
+# v2.6.0 — Xteink X4 Classic and CrossPoint 2.1.0
+
+## Firmware
+
+- **New device: Xteink X4 Classic** (ESP32-S3) — `crosspoint-2.1.0-xteink-anki-x4c.bin`.
+- **Base updated to CrossPoint 2.1.0** for the X4 too — `crosspoint-2.1.0-xteink-anki-x4.bin`.
+  The two files are **not** interchangeable; CrossPoint 2.x refuses the wrong one when updating.
+- Anki is on the home screen of every theme, including the cover grid.
+- Anki menu and Anki settings use CrossPoint's new list screens. They act when a
+  button is released, like the rest of CrossPoint 2.1.0; cards still act on press.
+- Page buttons follow the **side button layout** setting on cards.
+- The file with the API token (`/.crosspoint/anki-config.json`) is now blocked from
+  CrossPoint's web file manager and plugins, like the other stored credentials.
+- Version string: **`2.1.0-anki-2.6.0`**.
+- Flash required. The add-on and sync protocol are unchanged.
+- A later online update installs official CrossPoint **without** Anki; flash the Anki file again afterwards.
+
+## Build
+
+- `firmware/build.sh [x4|x4c|all]` (default: both devices). It also checks image size and board tag.
+- The CrossPoint 1.4.1 patch stays available: `CROSSPOINT_VERSION=1.4.1 ./firmware/build.sh`.
+
 # v2.5.7 — flag gesture works on X4 hardware
 
 ## Firmware

@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly CROSSPOINT_VERSION="1.4.1"
-readonly CROSSPOINT_COMMIT="970b2c6ca13d663eff1bcee9778dc48359d2ab70"
+# Usage: [CROSSPOINT_VERSION=1.4.1] prepare.sh [source_dir]
+# Prints the patched source directory as its last line.
+readonly CROSSPOINT_VERSION="${CROSSPOINT_VERSION:-2.1.0}"
+case "${CROSSPOINT_VERSION}" in
+  2.1.0) readonly CROSSPOINT_COMMIT="67cd59b8ee37008f0d766fd36ee4be4cebf0fb50" ;;
+  1.4.1) readonly CROSSPOINT_COMMIT="970b2c6ca13d663eff1bcee9778dc48359d2ab70" ;;
+  *)
+    printf 'Unsupported CrossPoint version: %s (expected 2.1.0 or 1.4.1)\n' "${CROSSPOINT_VERSION}" >&2
+    exit 1
+    ;;
+esac
 readonly CROSSPOINT_REPOSITORY="https://github.com/crosspoint-reader/crosspoint-reader.git"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

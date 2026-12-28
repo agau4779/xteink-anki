@@ -1,14 +1,22 @@
-# X4-Firmware für CrossPoint 1.4.1
+# Firmware für Xteink X4 und X4 Classic (CrossPoint 2.1.0)
 
-Die X4-Seite ist als kleiner, nachvollziehbarer Patch gegen die unveränderte
-CrossPoint-Version 1.4.1 abgelegt. Damit wird das große Upstream-Repository
+Die Geräteseite ist als nachvollziehbarer Patch gegen die unveränderte
+CrossPoint-Version 2.1.0 abgelegt. Damit wird das große Upstream-Repository
 nicht in dieses Projekt kopiert.
 
 Basis:
 
-- CrossPoint-Tag: `1.4.1`
-- CrossPoint-Commit: `970b2c6ca13d663eff1bcee9778dc48359d2ab70`
-- Patch: `patches/crosspoint-1.4.1-anki.patch`
+- CrossPoint-Tag: `2.1.0`
+- CrossPoint-Commit: `67cd59b8ee37008f0d766fd36ee4be4cebf0fb50`
+- Patch: `patches/crosspoint-2.1.0-anki.patch`
+
+| Gerät | Chip | PlatformIO-Umgebung | Datei in `dist/` |
+| --- | --- | --- | --- |
+| Xteink X4 | ESP32-C3 | `gh_release` | `crosspoint-2.1.0-xteink-anki-x4.bin` |
+| Xteink X4 Classic | ESP32-S3 | `x4c-gh_release` | `crosspoint-2.1.0-xteink-anki-x4c.bin` |
+
+Der alte Patch gegen CrossPoint 1.4.1 (nur X4) bleibt unter
+`patches/crosspoint-1.4.1-anki.patch` erhalten, wird aber nicht weiterentwickelt.
 
 Der Patch ergänzt:
 
@@ -24,19 +32,19 @@ Der Patch ergänzt:
 - Schriftgröße (Klein/Mittel/Groß), Ausrichtung (Hochkant/Quer), Händigkeit,
 - Blättern über die Seitentasten (Page Up/Down),
 - **Flag:** X4-Seitentasten teilen sich **einen** ADC → Hoch+Runter gleichzeitig
-  geht hardwareseitig **nicht**. Stattdessen:
+  geht dort hardwareseitig **nicht**. Auf X4 und X4 Classic gilt daher:
   - **Bestätigen + Hoch/Runter** (Chord über zwei ADCs), oder
   - **Hoch oder Runter ~0,55 s halten** (Kurzdruck blättert beim Loslassen)
   → Rotflag 0↔1; Icon rechts der Progress-Bar; Sync Pull/Push,
 - **Progress:** zählt nur abgeschlossene Karten (Gut/Einfach bzw. Hard ohne
   Requeue); **Nochmal** und **Schwer** auf Lernkarten füllen den Balken nicht,
 - **Version:** Anki-Menü + Anki-Einstellungen zeigen Firmware-Version im Header
-  (Release: `1.4.1-anki-2.5.7`; auch Boot/System-Einstellungen),
+  (Release: `2.1.0-anki-2.6.0`; auch Boot/System-Einstellungen),
 - Platzhalter bei leeren Kartenseiten; Mac-Add-on mit Feld-Fallback,
 - Bewertungen `Nochmal`, `Schwer`, `Gut` und `Einfach`,
 - erneute lokale Einplanung von Lernkarten nach `Nochmal`/`Schwer`,
 - fehlertoleranten Upload mit Batch-ID (JSON: Reviews + Flags) sowie
-- Eingabe von Mac-Serveradresse und API-Token am X4 oder im CrossPoint-Webzugang.
+- Eingabe von Mac-Serveradresse und API-Token am Gerät oder im CrossPoint-Webzugang.
 
 ## Bauen
 
@@ -44,18 +52,33 @@ Benötigt werden Git, Python 3.10 oder neuer sowie pioarduino/PlatformIO
 (`pio` im PATH oder `~/.platformio/penv/bin/pio`).
 
 **Agent/Release-Regel:** Nach jeder Firmware-Änderung (Patch, UI, Sync-Protokoll)
-wird `./firmware/build.sh` ausgeführt und `dist/crosspoint-1.4.1-xteink-anki.bin`
+wird `./firmware/build.sh` ausgeführt und beide Binärdateien in `dist/`
 (+ `dist/SHA256SUMS`) aktualisiert — nicht nur der Patch.
 
 ```bash
-./firmware/build.sh
+./firmware/build.sh        # X4 und X4 Classic
+./firmware/build.sh x4     # nur X4
+./firmware/build.sh x4c    # nur X4 Classic
+
+CROSSPOINT_VERSION=1.4.1 ./firmware/build.sh   # alter Stand, nur X4
 ```
 
 Das Skript klont ausschließlich die festgelegte CrossPoint-Version in
-`.firmware-build/`, prüft den exakten Commit, wendet den Patch an und erzeugt:
+`.firmware-build/`, prüft den exakten Commit, wendet den Patch an, baut und
+kontrolliert Schriftzeichen, Größe (App-Partition: 6 553 600 Byte) und die
+Gerätekennung im Image. Ergebnis:
 
 ```text
-dist/crosspoint-1.4.1-xteink-anki.bin
+dist/crosspoint-2.1.0-xteink-anki-x4.bin
+dist/crosspoint-2.1.0-xteink-anki-x4c.bin
+```
+
+Bricht der X4-Build mit `No module named 'SCons.Tool.FortranCommon'` ab, hat
+PlatformIO in seiner internen Umgebung eine zu neue Core-Version installiert.
+Abhilfe (wie in der CI von CrossPoint), danach das Skript erneut starten:
+
+```bash
+uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
 ```
 
 Der Checkout-Pfad enthält einen kurzen Hash des Patches. Dadurch bleiben
@@ -64,19 +87,28 @@ keine Konflikte beim Anwenden eines neueren Patches verursachen.
 
 ## Flashen
 
-Die Binärdatei ist für einen Xteink X4 mit dem Partitionslayout von CrossPoint
-1.4.1 bestimmt. Sie darf nicht auf einen X3 oder eine abweichend partitionierte
-Firmware geflasht werden.
+Die Dateien sind **nicht austauschbar**: X4 und X4 Classic haben verschiedene
+Prozessoren. Beide setzen das Partitionslayout von CrossPoint voraus. CrossPoint
+2.1.0 lehnt eine Datei für das falsche Gerät beim Update ab; der Web-Flasher und
+`esptool` prüfen das unter Umständen nicht.
 
 Am einfachsten wird sie im offiziellen CrossPoint-Web-Flasher als
-**Custom .bin** gewählt. Alternativ kann CrossPoint 1.4.1 die Datei von der
+**Custom .bin** gewählt. Alternativ kann CrossPoint die Datei von der
 SD-Karte über **Einstellungen → Firmware von SD** installieren. Während des
 Updates müssen Stromversorgung und SD-Karte verbunden bleiben.
 
-## X4 über den Webzugang einrichten
+**Geräte mit USB-Sperre** (teils von Drittanbietern): Das Unlocker-Werkzeug von
+CrossPoint unterstützt offiziell nur CrossPoint und CrossInk. Andere Firmware
+kann ein solches Gerät laut CrossPoint dauerhaft unbrauchbar machen. Bitte zuerst
+die [Warnung](https://github.com/crosspoint-reader/crosspoint-reader#usb-locked-devices-xteink-unlocker) lesen.
 
-1. Am X4 **Datentransfer → Netzwerk beitreten** öffnen.
-2. Am Mac die auf dem X4 angezeigte Adresse oder
+Ein späteres Online-Update installiert die offizielle CrossPoint-Firmware
+**ohne** Anki. Danach muss die Anki-Datei erneut geflasht werden.
+
+## Gerät über den Webzugang einrichten
+
+1. Am Gerät **Datentransfer → Netzwerk beitreten** öffnen.
+2. Am Mac die auf dem Gerät angezeigte Adresse oder
    `http://crosspoint.local/settings` öffnen.
 3. Unter **Anki Offline Sync** eintragen:
    - **Mac-Server-URL**, z. B. `http://192.168.1.23:5050`
