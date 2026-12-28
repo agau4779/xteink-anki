@@ -1,3 +1,16 @@
+# v2.6.1 — Chinese and other scripts on cards
+
+## Firmware
+
+- **Chinese, Japanese, Korean, Cyrillic, … on cards:** when a card has characters the built-in
+  font lacks, that side is drawn in the reader font, if the reader font has them. Install a font under
+  **Settings → Reader → Manage Fonts** (e.g. **NotoSansTC** for Traditional Chinese) and select it as
+  **Font Family**. The Anki **Card font** setting can stay on UI. The text size then follows the reader font.
+- SD card fonts: the glyphs of a card page are loaded in one pass instead of one by one.
+- Chinese and Japanese lines wrap between characters, not only at spaces.
+- Long deck names are no longer cut in the middle of a character.
+- Version string: **`2.1.0-anki-2.6.1`**. Flash required; the add-on is unchanged.
+
 # v2.6.0 — Xteink X4 Classic and CrossPoint 2.1.0
 
 ## Firmware

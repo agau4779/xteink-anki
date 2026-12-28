@@ -39853,14 +39853,14 @@ index c4c44eb1..bd75bfa4 100644
 +STR_ANKI_DECKS_LOADED: "Stapel geladen"
 +STR_ANKI_NETWORK_HINT: "Starte Anki auf deinem Computer und stelle sicher, dass beide im gleichen WLAN sind."
 diff --git a/platformio.ini b/platformio.ini
-index 41c17f31..bc7350b2 100644
+index 41c17f31..d65f5e37 100644
 --- a/platformio.ini
 +++ b/platformio.ini
 @@ -5,6 +5,7 @@ extra_configs = platformio.local.ini
  
  [crosspoint]
  version = 2.1.0
-+anki_version = 2.6.0
++anki_version = 2.6.1
  
  [base]
  platform = https://github.com/pioarduino/platform-espressif32/releases/download/55.03.311/platform-espressif32.zip
@@ -39949,14 +39949,15 @@ index 401fa575..0aa7df1b 100644
    void goToSleep(bool fromTimeout = false);
 diff --git a/src/activities/anki/AnkiActivity.cpp b/src/activities/anki/AnkiActivity.cpp
 new file mode 100644
-index 00000000..3ba1a7ec
+index 00000000..6248f977
 --- /dev/null
 +++ b/src/activities/anki/AnkiActivity.cpp
-@@ -0,0 +1,2056 @@
+@@ -0,0 +1,2136 @@
 +#include "AnkiActivity.h"
 +
 +#include <EpdFontData.h>
 +#include <EpdFontFamily.h>
++#include <FontCacheManager.h>
 +#include <GfxRenderer.h>
 +#include <HalGPIO.h>
 +#include <I18n.h>
@@ -39989,14 +39990,63 @@ index 00000000..3ba1a7ec
 +//   medium → UI_18 @ 1× (native ~1.5× of UI_12 — sharp, no soft 1.5× bitmap scale)
 +//   large  → UI_12 @ 2×
 +// Optional: CrossPoint reader font (Noto / SD fonts via Settings → Font / Fonts).
++// Text the UI font cannot draw (Chinese, Japanese, Korean, Cyrillic, ...) uses the reader font
++// automatically when that covers it; selectCardFont() decides per card side.
++bool textNeedsReaderFont = false;  // render task only
++
 +int cardFontId() {
-+  if (ANKI_STORE.usesReaderFont()) {
++  if (ANKI_STORE.usesReaderFont() || textNeedsReaderFont) {
 +    const int reader = SETTINGS.getReaderFontId();
 +    if (reader != 0) return reader;
 +  }
 +  // Medium uses a dedicated native size so glyphs stay crisp on e-ink.
 +  if (ANKI_STORE.getFontScale() == 2) return UI_18_FONT_ID;
 +  return UI_12_FONT_ID;
++}
++
++// Call before measuring or drawing text; the whole side keeps one font so its lines align.
++void selectCardFont(const GfxRenderer& renderer, const std::string& text) {
++  textNeedsReaderFont = false;
++  if (ANKI_STORE.usesReaderFont()) return;
++  const auto& fonts = renderer.getFontMap();
++  const auto primary = fonts.find(cardFontId());
++  const auto reader = fonts.find(SETTINGS.getReaderFontId());
++  if (primary == fonts.end() || reader == fonts.end()) return;
++
++  const auto* cursor = reinterpret_cast<const uint8_t*>(text.c_str());
++  while (const uint32_t cp = utf8NextCodepoint(&cursor)) {
++    if (cp >= 0x80 && !primary->second.hasCodepoint(cp, EpdFontFamily::REGULAR) &&
++        reader->second.hasCodepoint(cp, EpdFontFamily::REGULAR)) {
++      textNeedsReaderFont = true;
++      return;
++    }
++  }
++}
++
++// Chinese and Japanese have no spaces: a line may end next to any such character. Korean has them.
++bool isCjkBreak(const uint32_t cp) { return utf8IsCjkBreakable(cp) && !utf8IsHangul(cp); }
++
++// Closing punctuation stays with the text before it.
++bool isCjkClosing(const uint32_t cp) {
++  switch (cp) {
++    case 0x3001:  // 、
++    case 0x3002:  // 。
++    case 0x3009:  // 〉
++    case 0x300B:  // 》
++    case 0x300D:  // 」
++    case 0x300F:  // 』
++    case 0x3011:  // 】
++    case 0xFF01:  // ！
++    case 0xFF09:  // ）
++    case 0xFF0C:  // ，
++    case 0xFF0E:  // ．
++    case 0xFF1A:  // ：
++    case 0xFF1B:  // ；
++    case 0xFF1F:  // ？
++      return true;
++    default:
++      return false;
++  }
 +}
 +
 +size_t nextUtf8Boundary(const std::string& text, const size_t position) {
@@ -40045,6 +40095,21 @@ index 00000000..3ba1a7ec
 +
 +int baseTextWidth(const GfxRenderer& renderer, const char* text, const bool bold) {
 +  return renderer.getTextWidth(cardFontId(), text, cardStyle(bold));
++}
++
++// Load one page of glyphs in a single pass. SD card fonts otherwise read every glyph from the
++// card on its own and keep only a handful, for each measurement and again for drawing.
++void prewarmCardPage(GfxRenderer& renderer, const std::string& text, const size_t start, const int width,
++                     const int maxLines, const int lineHeight) {
++  auto* cache = renderer.getFontCacheManager();
++  if (!cache || start >= text.size()) return;
++  // Half the line height is narrower than any CJK glyph, so this covers a full page of them.
++  const int maxCodepoints = maxLines * (width / std::max(1, lineHeight / 2));
++  size_t end = start;
++  for (int i = 0; i < maxCodepoints && end < text.size(); i++) end = nextUtf8Boundary(text, end);
++  const std::string page = text.substr(start, end - start);
++  const bool hasBold = text.find(kBoldOn) != std::string::npos || text.find("**") != std::string::npos;
++  cache->prewarmCache(cardFontId(), page.c_str(), hasBold ? 0x03 : 0x01, /*accumulate=*/false);
 +}
 +
 +// Defined later (scaled glyph path); needed by drawStyledRange.
@@ -41763,14 +41828,25 @@ index 00000000..3ba1a7ec
 +    size_t lineEnd = position;
 +    size_t nextPosition = position;
 +    size_t lastBreak = std::string::npos;
++    size_t beforePrevious = std::string::npos;  // break to fall back to when closing punctuation follows
 +
 +    while (scan < text.size() && text[scan] != '\n' && text[scan] != '\r') {
 +      size_t next;
++      bool cjk = false;
 +      if (isStyleMarkerAt(text, scan)) {
 +        bool scratch = false;
 +        next = consumeStyleMarker(text, scan, scratch);
 +      } else {
 +        next = nextUtf8Boundary(text, scan);
++        const auto* cursor = reinterpret_cast<const uint8_t*>(text.c_str() + scan);
++        const uint32_t cp = utf8NextCodepoint(&cursor);
++        if (isCjkClosing(cp)) {
++          if (lastBreak == scan) lastBreak = beforePrevious;
++        } else if (isCjkBreak(cp) && scan > lineStart) {
++          lastBreak = scan;
++        }
++        beforePrevious = lastBreak;
++        cjk = isCjkBreak(cp);
 +        if (text[scan] == ' ' || text[scan] == '\t') lastBreak = next;
 +      }
 +
@@ -41792,6 +41868,7 @@ index 00000000..3ba1a7ec
 +      }
 +      lineEnd = next;
 +      nextPosition = next;
++      if (cjk) lastBreak = next;  // or after it
 +      scan = next;
 +    }
 +
@@ -41958,6 +42035,7 @@ index 00000000..3ba1a7ec
 +  const int contentTop = separatorY + gapSepContent;
 +  // Text line pitch: at least kCardAreaGapPx (25); never below font advance (no overlap).
 +  // Blank rows between areas always advance exactly kCardAreaGapPx (see drawTextPage).
++  selectCardFont(renderer, text);
 +  const int fontBody = scalePx(renderer.getLineHeight(cardFontId()), scaleHalf);
 +  const int lineHeight = std::max(kCardAreaGapPx, fontBody + 2);
 +  const int footerHeight = metrics.buttonHintsHeight + renderer.getLineHeight(SMALL_FONT_ID) + 8;
@@ -41967,6 +42045,7 @@ index 00000000..3ba1a7ec
 +  const int maxLines = std::max(1, availableHeight / lineHeight);
 +  const int contentWidth = safe.width - 2 * (metrics.contentSidePadding + 4);
 +
++  prewarmCardPage(renderer, text, pageStart, contentWidth, maxLines, lineHeight);
 +  nextPageStart = drawTextPage(text, pageStart, x, contentTop, contentWidth, maxLines, lineHeight, scaleHalf, false);
 +
 +  std::string paging;
@@ -41998,6 +42077,7 @@ index 00000000..3ba1a7ec
 +
 +  const int x = metrics.contentSidePadding;
 +  const int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing * 3;
++  selectCardFont(renderer, message);
 +  const int lineHeight = renderer.getLineHeight(cardFontId()) + 4;
 +  const int maxLines = std::max(1, (pageHeight - y - metrics.buttonHintsHeight - metrics.verticalSpacing) / lineHeight);
 +  // scaleHalf 2 = 1.0× (UI messages stay unscaled)
@@ -42499,7 +42579,7 @@ index a395d1af..e98afb1e 100644
    bool storeCoverBuffer();    // Store frame buffer for cover image
 diff --git a/src/anki/AnkiFirmwareVersion.h b/src/anki/AnkiFirmwareVersion.h
 new file mode 100644
-index 00000000..ce451a6c
+index 00000000..a31c8ef7
 --- /dev/null
 +++ b/src/anki/AnkiFirmwareVersion.h
 @@ -0,0 +1,26 @@
@@ -42509,9 +42589,9 @@ index 00000000..ce451a6c
 +#include <cstring>
 +
 +// xteink-anki package version (bump with RELEASE_NOTES / dist binary).
-+// CROSSPOINT_VERSION is set by PlatformIO (e.g. 2.1.0-anki-2.6.0 on the release envs).
++// CROSSPOINT_VERSION is set by PlatformIO (e.g. 2.1.0-anki-2.6.1 on the release envs).
 +#ifndef XTEINK_ANKI_FW_VERSION
-+#define XTEINK_ANKI_FW_VERSION "2.6.0"
++#define XTEINK_ANKI_FW_VERSION "2.6.1"
 +#endif
 +
 +// Label for Anki UI headers (static buffer — UI thread only).
@@ -42608,10 +42688,10 @@ index 00000000..41bf526f
 +}  // namespace AnkiMdns
 diff --git a/src/anki/AnkiStore.cpp b/src/anki/AnkiStore.cpp
 new file mode 100644
-index 00000000..7b5758ef
+index 00000000..7032bfcd
 --- /dev/null
 +++ b/src/anki/AnkiStore.cpp
-@@ -0,0 +1,1042 @@
+@@ -0,0 +1,1045 @@
 +#include "AnkiStore.h"
 +
 +#include <ArduinoJson.h>
@@ -42682,7 +42762,10 @@ index 00000000..7b5758ef
 +
 +std::string clipText(std::string value, const size_t maxChars) {
 +  if (value.size() <= maxChars) return value;
-+  value.resize(maxChars);
++  // The limit is in bytes: do not cut a multi-byte character in half.
++  size_t end = maxChars;
++  while (end > 0 && (static_cast<unsigned char>(value[end]) & 0xC0) == 0x80) end--;
++  value.resize(end);
 +  return value;
 +}
 +
@@ -44555,7 +44638,7 @@ index 5c7d77b3..8719aa7c 100644
  // SdFat also opens a name by its generated 8.3 alias (".crosspoint" is
  // CROSSP~1), which no spelling check can map back to the long name.
 diff --git a/src/network/html/SettingsPage.html b/src/network/html/SettingsPage.html
-index b48dddd8..157e14ae 100644
+index b48dddd8..9d0e3fbb 100644
 --- a/src/network/html/SettingsPage.html
 +++ b/src/network/html/SettingsPage.html
 @@ -50,6 +50,7 @@
@@ -44623,7 +44706,7 @@ index b48dddd8..157e14ae 100644
 +            '<span class="toggle-slider"></span></label></span>' +
 +        '</div>' +
 +        '<p style="color:var(--label-color);font-size:0.9em;margin-top:4px;">' +
-+          '<strong>Off (default):</strong> UI font with German + modern/polytonic Greek.<br>' +
++          '<strong>Off (default):</strong> UI font with German + modern/polytonic Greek. Cards with other characters, such as Chinese, use the reader font if it has them.<br>' +
 +          '<strong>On:</strong> same font as e-books (Settings → Font). For other scripts, upload a font family under ' +
 +          '<a href="/fonts">Fonts</a>, then select it as the reader font.<br>' +
 +          'Pull limits are stored on the device and sent on each pull. Leave the token blank to keep the existing token.' +

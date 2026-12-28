@@ -52,7 +52,7 @@ Optional config: **Tools → Add-ons → Xteink X4 E-Ink Offline Sync → Config
      **Anki → Anki-Einstellungen → Mac-Server suchen** (mDNS `_xteink-anki._tcp`)
    - API token from Anki (**Tools → Xteink Status**; not auto-discovered)
    - Max cards per deck / total (sent on each pull)
-   - Card font: leave **Use reader / SD font** off for Greek; turn on after uploading a font under **Fonts**
+   - Card font: leave **Use reader / SD font** off for Greek. For Chinese, Japanese, Korean etc., install a font on the device (**Settings → Reader → Manage Fonts**, e.g. NotoSansTC) and select it as **Font Family**; cards that need it use it automatically
 5. Home → **Anki** → load today’s cards, study, push reviews when back on Wi‑Fi.
 
 With Anki open, the add-on advertises the LAN service on the configured `port`
@@ -339,7 +339,7 @@ LAN-only, token-protected. See [`SECURITY.md`](SECURITY.md).
    - Mac-Server-URL und API-Token
    - **Max. Karten pro Stapel** / **gesamt**
    - Kartenschrift: für Griechisch den Reader-Schalter **aus** lassen
-4. Für andere Sprachen: **Fonts** hochladen → Schrift wählen → **Use reader / SD font** an.
+4. Für andere Schriften (z. B. Chinesisch): Schrift laden (**Einstellungen → Reader**, z. B. NotoSansTC) und als Leseschrift wählen. Karten, die sie brauchen, nutzen sie automatisch.
 5. Am Gerät: **Anki** → heutige Karten laden → lernen → Bewertungen übertragen.
 
 Am Gerät unter **Anki → Anki-Einstellungen** ebenfalls: Server, Token, Max-Karten, **Kartenschrift** (UI DE/Griechisch oder Reader/SD).

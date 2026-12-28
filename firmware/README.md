@@ -39,7 +39,7 @@ Der Patch ergänzt:
 - **Progress:** zählt nur abgeschlossene Karten (Gut/Einfach bzw. Hard ohne
   Requeue); **Nochmal** und **Schwer** auf Lernkarten füllen den Balken nicht,
 - **Version:** Anki-Menü + Anki-Einstellungen zeigen Firmware-Version im Header
-  (Release: `2.1.0-anki-2.6.0`; auch Boot/System-Einstellungen),
+  (Release: `2.1.0-anki-2.6.1`; auch Boot/System-Einstellungen),
 - Platzhalter bei leeren Kartenseiten; Mac-Add-on mit Feld-Fallback,
 - Bewertungen `Nochmal`, `Schwer`, `Gut` und `Einfach`,
 - erneute lokale Einplanung von Lernkarten nach `Nochmal`/`Schwer`,
@@ -124,7 +124,10 @@ Ein späteres Online-Update installiert die offizielle CrossPoint-Firmware
 - **Standard (empfohlen für Griechisch):** UI-Schrift mit Deutsch sowie
   modernem und polytonischem Griechisch. Am Gerät:
   **Anki → Anki-Einstellungen → Kartenschrift → UI (DE/Griechisch)**.
-- **Andere Schriften/Sprachen:** Unter **Fonts** eine Schriftfamilie
+- **Automatisch:** Fehlen der UI-Schrift Zeichen (z. B. Chinesisch), nutzt die
+  Kartenseite die gewählte Reader-Schrift, sofern diese sie enthält. Für
+  traditionelles Chinesisch eignet sich **NotoSansTC**.
+- **Andere Schriften/Sprachen immer verwenden:** Unter **Fonts** eine Schriftfamilie
   hochladen, in **Einstellungen → Schrift** wählen, dann in Anki
   **Kartenschrift → Reader / SD-Schrift** bzw. im Web den Schalter
   **Use reader / SD font** einschalten.
